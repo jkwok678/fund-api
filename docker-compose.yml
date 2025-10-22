@@ -23,7 +23,9 @@ services:
       - db
     volumes:
       - .:/app
-    command: sh -c "npm install && npm run dev"
+      # Keep container's node_modules separate from host to avoid binary mismatches
+      - /app/node_modules
+    command: sh -c "npm install && npx prisma generate && npm run dev"
 
 volumes:
   pgdata:

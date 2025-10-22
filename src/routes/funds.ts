@@ -1,19 +1,33 @@
+import { PrismaClient } from "@prisma/client";
 import { Request, Response, Router } from "express";
-import { Pool } from "pg";
 
 const router = Router();
 
 // GET /funds - List all funds
-export const getFunds = async (pool: Pool, _req: Request, res: Response) => {
+export const getFunds = async (
+  prisma: PrismaClient,
+  _req: Request,
+  res: Response
+) => {
   try {
-    const query = `
-      SELECT f.id, f.name, f.vintage_year, f.target_size_usd, fs.name AS status, f.created_at
-      FROM funds f
-      JOIN fund_statuses fs ON f.fund_status_id = fs.id
-      ORDER BY f.created_at DESC
-    `;
-    const result = await pool.query(query);
-    res.json(result.rows);
+    const funds = await prisma.fund.findMany({
+      include: {
+        fund_status: true,
+      },
+      orderBy: {
+        created_at: "desc",
+      },
+    });
+    // Transform to match the expected response format
+    const transformedFunds = funds.map((fund) => ({
+      id: fund.id,
+      name: fund.name,
+      vintage_year: fund.vintage_year,
+      target_size_usd: fund.target_size_usd,
+      status: fund.fund_status.name,
+      created_at: fund.created_at,
+    }));
+    res.json(transformedFunds);
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Failed to fetch funds" });
@@ -21,20 +35,32 @@ export const getFunds = async (pool: Pool, _req: Request, res: Response) => {
 };
 
 // GET /funds/:id - Get a specific fund
-export const getFund = async (pool: Pool, req: Request, res: Response) => {
+export const getFund = async (
+  prisma: PrismaClient,
+  req: Request,
+  res: Response
+) => {
   const { id } = req.params;
   try {
-    const query = `
-      SELECT f.id, f.name, f.vintage_year, f.target_size_usd, fs.name AS status, f.created_at
-      FROM funds f
-      JOIN fund_statuses fs ON f.fund_status_id = fs.id
-      WHERE f.id = $1
-    `;
-    const result = await pool.query(query, [id]);
-    if (result.rows.length === 0) {
+    const fund = await prisma.fund.findUnique({
+      where: { id },
+      include: {
+        fund_status: true,
+      },
+    });
+    if (!fund) {
       return res.status(404).json({ error: "Fund not found" });
     }
-    res.json(result.rows[0]);
+    // Transform to match the expected response format
+    const transformedFund = {
+      id: fund.id,
+      name: fund.name,
+      vintage_year: fund.vintage_year,
+      target_size_usd: fund.target_size_usd,
+      status: fund.fund_status.name,
+      created_at: fund.created_at,
+    };
+    res.json(transformedFund);
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Failed to fetch fund" });
@@ -42,34 +68,46 @@ export const getFund = async (pool: Pool, req: Request, res: Response) => {
 };
 
 // POST /funds - Create a new fund
-export const createFund = async (pool: Pool, req: Request, res: Response) => {
+export const createFund = async (
+  prisma: PrismaClient,
+  req: Request,
+  res: Response
+) => {
   const { name, vintage_year, target_size_usd, status } = req.body;
   if (!name || !vintage_year || !target_size_usd || !status) {
     return res.status(400).json({ error: "Missing required fields" });
   }
   try {
-    // Get fund_status_id from status name
-    const statusQuery = "SELECT id FROM fund_statuses WHERE name = $1";
-    const statusResult = await pool.query(statusQuery, [status]);
-    if (statusResult.rows.length === 0) {
+    // Find the fund status
+    const fundStatus = await prisma.fundStatus.findUnique({
+      where: { name: status },
+    });
+    if (!fundStatus) {
       return res.status(400).json({ error: "Invalid status" });
     }
-    const fund_status_id = statusResult.rows[0].id;
 
-    const insertQuery = `
-      INSERT INTO funds (name, vintage_year, target_size_usd, fund_status_id)
-      VALUES ($1, $2, $3, $4)
-      RETURNING id, name, vintage_year, target_size_usd, created_at
-    `;
-    const insertResult = await pool.query(insertQuery, [
-      name,
-      vintage_year,
-      target_size_usd,
-      fund_status_id,
-    ]);
-    const newFund = insertResult.rows[0];
-    newFund.status = status; // Add status to response
-    res.status(201).json(newFund);
+    const newFund = await prisma.fund.create({
+      data: {
+        name,
+        vintage_year,
+        target_size_usd,
+        fund_status_id: fundStatus.id,
+      },
+      include: {
+        fund_status: true,
+      },
+    });
+
+    // Transform to match the expected response format
+    const transformedFund = {
+      id: newFund.id,
+      name: newFund.name,
+      vintage_year: newFund.vintage_year,
+      target_size_usd: newFund.target_size_usd,
+      status: newFund.fund_status.name,
+      created_at: newFund.created_at,
+    };
+    res.status(201).json(transformedFund);
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Failed to create fund" });
@@ -77,69 +115,79 @@ export const createFund = async (pool: Pool, req: Request, res: Response) => {
 };
 
 // PUT /funds - Update an existing fund
-export const updateFund = async (pool: Pool, req: Request, res: Response) => {
+export const updateFund = async (
+  prisma: PrismaClient,
+  req: Request,
+  res: Response
+) => {
   const { id, name, vintage_year, target_size_usd, status } = req.body;
   if (!id || !name || !vintage_year || !target_size_usd || !status) {
     return res.status(400).json({ error: "Missing required fields" });
   }
   try {
-    // Get fund_status_id from status name
-    const statusQuery = "SELECT id FROM fund_statuses WHERE name = $1";
-    const statusResult = await pool.query(statusQuery, [status]);
-    if (statusResult.rows.length === 0) {
+    // Find the fund status
+    const fundStatus = await prisma.fundStatus.findUnique({
+      where: { name: status },
+    });
+    if (!fundStatus) {
       return res.status(400).json({ error: "Invalid status" });
     }
-    const fund_status_id = statusResult.rows[0].id;
 
-    const updateQuery = `
-      UPDATE funds
-      SET name = $1, vintage_year = $2, target_size_usd = $3, fund_status_id = $4
-      WHERE id = $5
-      RETURNING id, name, vintage_year, target_size_usd, created_at
-    `;
-    const updateResult = await pool.query(updateQuery, [
-      name,
-      vintage_year,
-      target_size_usd,
-      fund_status_id,
-      id,
-    ]);
-    if (updateResult.rows.length === 0) {
-      return res.status(404).json({ error: "Fund not found" });
-    }
-    const updatedFund = updateResult.rows[0];
-    updatedFund.status = status; // Add status to response
-    res.json(updatedFund);
+    const updatedFund = await prisma.fund.update({
+      where: { id },
+      data: {
+        name,
+        vintage_year,
+        target_size_usd,
+        fund_status_id: fundStatus.id,
+      },
+      include: {
+        fund_status: true,
+      },
+    });
+
+    // Transform to match the expected response format
+    const transformedFund = {
+      id: updatedFund.id,
+      name: updatedFund.name,
+      vintage_year: updatedFund.vintage_year,
+      target_size_usd: updatedFund.target_size_usd,
+      status: updatedFund.fund_status.name,
+      created_at: updatedFund.created_at,
+    };
+    res.json(transformedFund);
   } catch (err) {
     console.error(err);
+    if (err.meta.cause.includes("Record to update not found")) {
+      return res.status(404).json({ error: "Fund not found" });
+    }
     res.status(500).json({ error: "Failed to update fund" });
   }
 };
 
 // GET /funds/:fund_id/investments - List all investments for a specific fund
 export const getFundInvestments = async (
-  pool: Pool,
+  prisma: PrismaClient,
   req: Request,
   res: Response
 ) => {
   const { fund_id } = req.params;
   try {
     // Check if fund exists
-    const fundCheck = await pool.query("SELECT id FROM funds WHERE id = $1", [
-      fund_id,
-    ]);
-    if (fundCheck.rows.length === 0) {
+    const fund = await prisma.fund.findUnique({
+      where: { id: fund_id },
+    });
+    if (!fund) {
       return res.status(404).json({ error: "Fund not found" });
     }
 
-    const query = `
-      SELECT id, investor_id, fund_id, amount_usd, investment_date
-      FROM investments
-      WHERE fund_id = $1
-      ORDER BY investment_date DESC
-    `;
-    const result = await pool.query(query, [fund_id]);
-    res.json(result.rows);
+    const investments = await prisma.investment.findMany({
+      where: { fund_id },
+      orderBy: {
+        investment_date: "desc",
+      },
+    });
+    res.json(investments);
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Failed to fetch investments" });
@@ -148,7 +196,7 @@ export const getFundInvestments = async (
 
 // POST /funds/:fund_id/investments - Create a new investment to a fund
 export const createInvestment = async (
-  pool: Pool,
+  prisma: PrismaClient,
   req: Request,
   res: Response
 ) => {
@@ -159,61 +207,57 @@ export const createInvestment = async (
   }
   try {
     // Check if fund exists
-    const fundCheck = await pool.query("SELECT id FROM funds WHERE id = $1", [
-      fund_id,
-    ]);
-    if (fundCheck.rows.length === 0) {
+    const fund = await prisma.fund.findUnique({
+      where: { id: fund_id },
+    });
+    if (!fund) {
       return res.status(404).json({ error: "Fund not found" });
     }
 
     // Check if investor exists
-    const investorCheck = await pool.query(
-      "SELECT id FROM investors WHERE id = $1",
-      [investor_id]
-    );
-    if (investorCheck.rows.length === 0) {
+    const investor = await prisma.investor.findUnique({
+      where: { id: investor_id },
+    });
+    if (!investor) {
       return res.status(400).json({ error: "Invalid investor_id" });
     }
 
-    const insertQuery = `
-      INSERT INTO investments (investor_id, fund_id, amount_usd, investment_date)
-      VALUES ($1, $2, $3, $4)
-      RETURNING id, investor_id, fund_id, amount_usd, investment_date
-    `;
-    const insertResult = await pool.query(insertQuery, [
-      investor_id,
-      fund_id,
-      amount_usd,
-      investment_date,
-    ]);
-    res.status(201).json(insertResult.rows[0]);
+    const newInvestment = await prisma.investment.create({
+      data: {
+        investor_id,
+        fund_id,
+        amount_usd,
+        investment_date: new Date(investment_date),
+      },
+    });
+    res.status(201).json(newInvestment);
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Failed to create investment" });
   }
 };
 
-export function createFundsRouter(pool: Pool) {
+export function createFundsRouter(prisma: PrismaClient) {
   // GET /funds - List all funds
-  router.get("/", (req, res) => getFunds(pool, req, res));
+  router.get("/", (req, res) => getFunds(prisma, req, res));
 
   // GET /funds/:id - Get a specific fund
-  router.get("/:id", (req, res) => getFund(pool, req, res));
+  router.get("/:id", (req, res) => getFund(prisma, req, res));
 
   // POST /funds - Create a new fund
-  router.post("/", (req, res) => createFund(pool, req, res));
+  router.post("/", (req, res) => createFund(prisma, req, res));
 
   // PUT /funds - Update an existing fund
-  router.put("/", (req, res) => updateFund(pool, req, res));
+  router.put("/", (req, res) => updateFund(prisma, req, res));
 
   // GET /funds/:fund_id/investments - List all investments for a specific fund
   router.get("/:fund_id/investments", (req, res) =>
-    getFundInvestments(pool, req, res)
+    getFundInvestments(prisma, req, res)
   );
 
   // POST /funds/:fund_id/investments - Create a new investment to a fund
   router.post("/:fund_id/investments", (req, res) =>
-    createInvestment(pool, req, res)
+    createInvestment(prisma, req, res)
   );
 
   return router;

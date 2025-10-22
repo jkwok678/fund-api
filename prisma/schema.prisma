@@ -1,0 +1,56 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider      = "prisma-client-js"
+  // Include host dev binary and the Alpine ARM64 OpenSSL 3.0 runtime used in your container
+  binaryTargets = ["native", "linux-musl-arm64-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model InvestorType {
+  id    Int     @id @default(autoincrement())
+  name  String  @unique
+  investors Investor[]
+}
+
+model FundStatus {
+  id    Int     @id @default(autoincrement())
+  name  String  @unique
+  funds Fund[]
+}
+
+model Investor {
+  id               String   @id @default(uuid())
+  name             String
+  email            String   @unique
+  investor_type_id Int
+  created_at       DateTime @default(now()) @db.Timestamptz
+  investor_type    InvestorType @relation(fields: [investor_type_id], references: [id])
+  investments      Investment[]
+}
+
+model Fund {
+  id               String   @id @default(uuid())
+  name             String
+  vintage_year     Int
+  target_size_usd  Decimal? @db.Decimal(18, 2)
+  fund_status_id   Int
+  created_at       DateTime @default(now()) @db.Timestamptz
+  fund_status      FundStatus @relation(fields: [fund_status_id], references: [id])
+  investments      Investment[]
+}
+
+model Investment {
+  id              String   @id @default(uuid())
+  investor_id     String
+  fund_id         String
+  amount_usd      Decimal  @db.Decimal(18, 2)
+  investment_date DateTime @db.Date
+  investor        Investor @relation(fields: [investor_id], references: [id], onDelete: Cascade)
+  fund            Fund     @relation(fields: [fund_id], references: [id], onDelete: Cascade)
+}

@@ -1,18 +1,16 @@
 import dotenv from "dotenv";
 import express from "express";
-import { Pool } from "pg";
+import { PrismaClient } from "@prisma/client";
 import { createFundsRouter } from "./routes/funds";
-import { createInvestorsRouter } from "./routes/investors"; // Add this import
+import { createInvestorsRouter } from "./routes/investors";
 
 dotenv.config();
 
 const app = express();
 const port = process.env.PORT || 3000;
 
-// create a connection pool to PostgreSQL
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-});
+// Initialize Prisma Client
+const prisma = new PrismaClient();
 
 // middleware to parse JSON
 app.use(express.json());
@@ -20,10 +18,11 @@ app.use(express.json());
 // health check route
 app.get("/health", async (_req, res) => {
   try {
-    const result = await pool.query("SELECT NOW()");
+    // Test database connection with Prisma
+    await prisma.$queryRaw`SELECT 1`;
     res.json({
       status: "ok",
-      dbTime: result.rows[0].now,
+      dbTime: new Date().toISOString(),
     });
   } catch (err) {
     console.error(err);
@@ -34,10 +33,10 @@ app.get("/health", async (_req, res) => {
 });
 
 // Add funds routes
-app.use("/funds", createFundsRouter(pool));
+app.use("/funds", createFundsRouter(prisma));
 
 // Add investors routes
-app.use("/investors", createInvestorsRouter(pool));
+app.use("/investors", createInvestorsRouter(prisma));
 
 // start server
 app.listen(port, () => {

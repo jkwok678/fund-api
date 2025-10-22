@@ -9,9 +9,11 @@
     "test:watch": "jest --watch"
   },
   "dependencies": {
+    "@prisma/client": "^6.18.0",
     "dotenv": "^17.2.3",
     "express": "^5.1.0",
-    "pg": "^8.16.3"
+    "pg": "^8.16.3",
+    "prisma": "^6.18.0"
   },
   "author": "",
   "license": "ISC",

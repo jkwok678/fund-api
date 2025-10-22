@@ -64,3 +64,7 @@ docker-compose down
 docker volume rm fund-api_pgdata
 docker-compose up -d
 ```
+
+## Thoughts
+
+- Initially used pure sql but using prisma now
