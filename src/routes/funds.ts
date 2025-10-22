@@ -110,8 +110,6 @@ export const updateFund = async (pool: Pool, req: Request, res: Response) => {
     const updatedFund = updateResult.rows[0];
     updatedFund.status = status; // Add status to response
     res.json(updatedFund);
-    console.log("Updated fund:", updatedFund);
-    console.log(res.status);
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Failed to update fund" });

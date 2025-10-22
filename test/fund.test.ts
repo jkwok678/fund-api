@@ -1,8 +1,7 @@
-const BASE_URL = "http://localhost:3000";
-
 describe("Funds API Tests", () => {
   let createdFundId: string | null = null;
   let investorId: string | null = null;
+  const BASE_URL = "http://localhost:3000";
   const nonExistentFundId = "550e8400-e29b-41d4-a716-446655440000"; // Valid UUID that doesn't exist
   const nonExistentInvestorId = "660e8400-e29b-41d4-a716-446655440000"; // Valid UUID that doesn't exist
 
@@ -36,8 +35,9 @@ describe("Funds API Tests", () => {
   });
 
   test("POST /funds - should create a new fund", async () => {
+    const timestamp = Date.now();
     const newFund = {
-      name: "Test Fund",
+      name: `Test Fund ${timestamp}`,
       vintage_year: 2024,
       target_size_usd: 5000000,
       status: "Fundraising",
@@ -106,7 +106,7 @@ describe("Funds API Tests", () => {
 
   test("POST /funds/:fund_id/investments - should create a new investment", async () => {
     if (!createdFundId || !investorId) {
-      console.log("Skipping investment test: no fund or investor");
+      console.error("Skipping investment test: no fund or investor");
       return;
     }
     const newInvestment = {
