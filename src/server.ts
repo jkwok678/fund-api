@@ -1,6 +1,7 @@
 import dotenv from "dotenv";
 import express from "express";
 import { Pool } from "pg";
+import { createFundsRouter } from "./routes/funds";
 
 dotenv.config();
 
@@ -30,6 +31,9 @@ app.get("/health", async (_req, res) => {
       .json({ status: "error", message: "Database not reachable" });
   }
 });
+
+// Add funds routes
+app.use("/funds", createFundsRouter(pool));
 
 // start server
 app.listen(port, () => {
