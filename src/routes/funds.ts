@@ -125,6 +125,12 @@ export const updateFund = async (
     return res.status(400).json({ error: "Missing required fields" });
   }
   try {
+    // Ensure fund exists first
+    const existing = await prisma.fund.findUnique({ where: { id } });
+    if (!existing) {
+      return res.status(404).json({ error: "Fund not found" });
+    }
+
     // Find the fund status
     const fundStatus = await prisma.fundStatus.findUnique({
       where: { name: status },
@@ -158,9 +164,6 @@ export const updateFund = async (
     res.json(transformedFund);
   } catch (err) {
     console.error(err);
-    if (err.meta.cause.includes("Record to update not found")) {
-      return res.status(404).json({ error: "Fund not found" });
-    }
     res.status(500).json({ error: "Failed to update fund" });
   }
 };
