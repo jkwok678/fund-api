@@ -25,6 +25,35 @@ List all funds.
 ]
 ```
 
+#### GET /funds/{id}
+
+Get a specific fund by ID.
+
+**Path Parameters:**
+
+- `id` (string, UUID): The ID of the fund
+
+**Response (200 OK):**
+
+```json
+{
+  "id": "550e8400-e29b-41d4-a716-446655440000",
+  "name": "Titanbay Growth Fund I",
+  "vintage_year": 2024,
+  "target_size_usd": 250000000.0,
+  "status": "Fundraising",
+  "created_at": "2024-01-15T10:30:00Z"
+}
+```
+
+**Error Response (404 Not Found):**
+
+```json
+{
+  "error": "Fund not found"
+}
+```
+
 #### POST /funds
 
 Create a new fund.
