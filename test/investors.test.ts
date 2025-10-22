@@ -56,6 +56,9 @@ describe("Investors API Tests", () => {
     const result = await response.json();
     expect(response.status).toBe(400);
     expect(result.error).toBe("Missing required fields");
+    expect(Array.isArray(result.details)).toBe(true);
+    const paths = result.details.map((d: any) => d.path);
+    expect(paths).toEqual(expect.arrayContaining(["investor_type", "email"]));
   });
 
   test("POST /investors - should return 400 for invalid investor_type", async () => {
@@ -70,6 +73,9 @@ describe("Investors API Tests", () => {
     });
     const result = await response.json();
     expect(response.status).toBe(400);
-    expect(result.error).toBe("Invalid investor_type");
+    expect(result.error).toBe("Validation failed");
+    expect(Array.isArray(result.details)).toBe(true);
+    const paths2 = result.details.map((d: any) => d.path);
+    expect(paths2).toContain("investor_type");
   });
 });

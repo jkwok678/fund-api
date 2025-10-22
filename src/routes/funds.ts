@@ -1,7 +1,31 @@
 import { PrismaClient } from "@prisma/client";
 import { Request, Response, Router } from "express";
+import { z } from "zod";
+import { formatZodError, hasMissingFields } from "../utils/validation";
 
 const router = Router();
+
+// Zod schemas
+const fundStatusEnum = z.enum(["Fundraising", "Investing", "Closed"]);
+
+const createFundSchema = z.object({
+  name: z.string().min(1, "name is required"),
+  vintage_year: z.number().int("vintage_year must be an integer"),
+  target_size_usd: z.number().positive("target_size_usd must be positive"),
+  status: fundStatusEnum,
+});
+
+const updateFundSchema = createFundSchema.extend({
+  id: z.string().uuid("id must be a UUID"),
+});
+
+const createInvestmentSchema = z.object({
+  investor_id: z.string().uuid("investor_id must be a UUID"),
+  amount_usd: z.number().positive("amount_usd must be positive"),
+  investment_date: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "investment_date must be YYYY-MM-DD"),
+});
 
 // GET /funds - List all funds
 export const getFunds = async (
@@ -18,7 +42,6 @@ export const getFunds = async (
         created_at: "desc",
       },
     });
-    // Transform to match the expected response format
     const transformedFunds = funds.map((fund) => ({
       id: fund.id,
       name: fund.name,
@@ -51,7 +74,6 @@ export const getFund = async (
     if (!fund) {
       return res.status(404).json({ error: "Fund not found" });
     }
-    // Transform to match the expected response format
     const transformedFund = {
       id: fund.id,
       name: fund.name,
@@ -73,12 +95,17 @@ export const createFund = async (
   req: Request,
   res: Response
 ) => {
-  const { name, vintage_year, target_size_usd, status } = req.body;
-  if (!name || !vintage_year || !target_size_usd || !status) {
-    return res.status(400).json({ error: "Missing required fields" });
+  const parsed = createFundSchema.safeParse(req.body);
+  if (!parsed.success) {
+    const details = formatZodError(parsed.error);
+    const hasMissing = hasMissingFields(parsed.error);
+    return res.status(400).json({
+      error: hasMissing ? "Missing required fields" : "Validation failed",
+      details,
+    });
   }
+  const { name, vintage_year, target_size_usd, status } = parsed.data;
   try {
-    // Find the fund status
     const fundStatus = await prisma.fundStatus.findUnique({
       where: { name: status },
     });
@@ -98,7 +125,6 @@ export const createFund = async (
       },
     });
 
-    // Transform to match the expected response format
     const transformedFund = {
       id: newFund.id,
       name: newFund.name,
@@ -120,18 +146,22 @@ export const updateFund = async (
   req: Request,
   res: Response
 ) => {
-  const { id, name, vintage_year, target_size_usd, status } = req.body;
-  if (!id || !name || !vintage_year || !target_size_usd || !status) {
-    return res.status(400).json({ error: "Missing required fields" });
+  const parsed = updateFundSchema.safeParse(req.body);
+  if (!parsed.success) {
+    const details = formatZodError(parsed.error);
+    const hasMissing = hasMissingFields(parsed.error);
+    return res.status(400).json({
+      error: hasMissing ? "Missing required fields" : "Validation failed",
+      details,
+    });
   }
+  const { id, name, vintage_year, target_size_usd, status } = parsed.data;
   try {
-    // Ensure fund exists first
     const existing = await prisma.fund.findUnique({ where: { id } });
     if (!existing) {
       return res.status(404).json({ error: "Fund not found" });
     }
 
-    // Find the fund status
     const fundStatus = await prisma.fundStatus.findUnique({
       where: { name: status },
     });
@@ -152,7 +182,6 @@ export const updateFund = async (
       },
     });
 
-    // Transform to match the expected response format
     const transformedFund = {
       id: updatedFund.id,
       name: updatedFund.name,
@@ -176,7 +205,6 @@ export const getFundInvestments = async (
 ) => {
   const { fund_id } = req.params;
   try {
-    // Check if fund exists
     const fund = await prisma.fund.findUnique({
       where: { id: fund_id },
     });
@@ -204,12 +232,17 @@ export const createInvestment = async (
   res: Response
 ) => {
   const { fund_id } = req.params;
-  const { investor_id, amount_usd, investment_date } = req.body;
-  if (!investor_id || !amount_usd || !investment_date) {
-    return res.status(400).json({ error: "Missing required fields" });
+  const parsed = createInvestmentSchema.safeParse(req.body);
+  if (!parsed.success) {
+    const details = formatZodError(parsed.error);
+    const hasMissing = hasMissingFields(parsed.error);
+    return res.status(400).json({
+      error: hasMissing ? "Missing required fields" : "Validation failed",
+      details,
+    });
   }
+  const { investor_id, amount_usd, investment_date } = parsed.data;
   try {
-    // Check if fund exists
     const fund = await prisma.fund.findUnique({
       where: { id: fund_id },
     });
@@ -217,7 +250,6 @@ export const createInvestment = async (
       return res.status(404).json({ error: "Fund not found" });
     }
 
-    // Check if investor exists
     const investor = await prisma.investor.findUnique({
       where: { id: investor_id },
     });

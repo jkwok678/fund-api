@@ -138,6 +138,11 @@ describe("Funds API Tests", () => {
     const result = await response.json();
     expect(response.status).toBe(400);
     expect(result.error).toBe("Missing required fields");
+    expect(Array.isArray(result.details)).toBe(true);
+    const paths = result.details.map((d: any) => d.path);
+    expect(paths).toEqual(
+      expect.arrayContaining(["vintage_year", "target_size_usd", "status"])
+    );
   });
 
   test("PUT /funds - should return 404 if fund not found", async () => {
@@ -167,6 +172,16 @@ describe("Funds API Tests", () => {
     const result = await response.json();
     expect(response.status).toBe(400);
     expect(result.error).toBe("Missing required fields");
+    expect(Array.isArray(result.details)).toBe(true);
+    const paths = result.details.map((d: any) => d.path);
+    expect(paths).toEqual(
+      expect.arrayContaining([
+        "id",
+        "vintage_year",
+        "target_size_usd",
+        "status",
+      ])
+    );
   });
 
   test("PUT /funds - should return 400 for invalid status", async () => {
@@ -184,7 +199,10 @@ describe("Funds API Tests", () => {
     });
     const result = await response.json();
     expect(response.status).toBe(400);
-    expect(result.error).toBe("Invalid status");
+    expect(result.error).toBe("Validation failed");
+    expect(Array.isArray(result.details)).toBe(true);
+    const statusPaths = result.details.map((d: any) => d.path);
+    expect(statusPaths).toContain("status");
   });
 
   test("GET /funds/:fund_id/investments - should return 404 if fund not found", async () => {
