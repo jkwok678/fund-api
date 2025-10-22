@@ -4,6 +4,7 @@ import { Pool } from "pg";
 const router = Router();
 
 export function createFundsRouter(pool: Pool) {
+  // GET /funds - List all funds
   router.get("/", async (_req, res) => {
     try {
       const query = `
@@ -20,12 +21,14 @@ export function createFundsRouter(pool: Pool) {
     }
   });
 
+  // POST /funds - Create a new fund
   router.post("/", async (req, res) => {
     const { name, vintage_year, target_size_usd, status } = req.body;
     if (!name || !vintage_year || !target_size_usd || !status) {
       return res.status(400).json({ error: "Missing required fields" });
     }
     try {
+      // Get fund_status_id from status name
       const statusQuery = "SELECT id FROM fund_statuses WHERE name = $1";
       const statusResult = await pool.query(statusQuery, [status]);
       if (statusResult.rows.length === 0) {
@@ -45,7 +48,7 @@ export function createFundsRouter(pool: Pool) {
         fund_status_id,
       ]);
       const newFund = insertResult.rows[0];
-      newFund.status = status;
+      newFund.status = status; // Add status to response
       res.status(201).json(newFund);
     } catch (err) {
       console.error(err);
@@ -53,12 +56,14 @@ export function createFundsRouter(pool: Pool) {
     }
   });
 
+  // PUT /funds - Update an existing fund
   router.put("/", async (req, res) => {
     const { id, name, vintage_year, target_size_usd, status } = req.body;
     if (!id || !name || !vintage_year || !target_size_usd || !status) {
       return res.status(400).json({ error: "Missing required fields" });
     }
     try {
+      // Get fund_status_id from status name
       const statusQuery = "SELECT id FROM fund_statuses WHERE name = $1";
       const statusResult = await pool.query(statusQuery, [status]);
       if (statusResult.rows.length === 0) {
@@ -83,11 +88,80 @@ export function createFundsRouter(pool: Pool) {
         return res.status(404).json({ error: "Fund not found" });
       }
       const updatedFund = updateResult.rows[0];
-      updatedFund.status = status;
+      updatedFund.status = status; // Add status to response
       res.json(updatedFund);
     } catch (err) {
       console.error(err);
       res.status(500).json({ error: "Failed to update fund" });
+    }
+  });
+
+  // GET /funds/:fund_id/investments - List all investments for a specific fund
+  router.get("/:fund_id/investments", async (req, res) => {
+    const { fund_id } = req.params;
+    try {
+      // Check if fund exists
+      const fundCheck = await pool.query("SELECT id FROM funds WHERE id = $1", [
+        fund_id,
+      ]);
+      if (fundCheck.rows.length === 0) {
+        return res.status(404).json({ error: "Fund not found" });
+      }
+
+      const query = `
+        SELECT id, investor_id, fund_id, amount_usd, investment_date
+        FROM investments
+        WHERE fund_id = $1
+        ORDER BY investment_date DESC
+      `;
+      const result = await pool.query(query, [fund_id]);
+      res.json(result.rows);
+    } catch (err) {
+      console.error(err);
+      res.status(500).json({ error: "Failed to fetch investments" });
+    }
+  });
+
+  // POST /funds/:fund_id/investments - Create a new investment to a fund
+  router.post("/:fund_id/investments", async (req, res) => {
+    const { fund_id } = req.params;
+    const { investor_id, amount_usd, investment_date } = req.body;
+    if (!investor_id || !amount_usd || !investment_date) {
+      return res.status(400).json({ error: "Missing required fields" });
+    }
+    try {
+      // Check if fund exists
+      const fundCheck = await pool.query("SELECT id FROM funds WHERE id = $1", [
+        fund_id,
+      ]);
+      if (fundCheck.rows.length === 0) {
+        return res.status(404).json({ error: "Fund not found" });
+      }
+
+      // Check if investor exists
+      const investorCheck = await pool.query(
+        "SELECT id FROM investors WHERE id = $1",
+        [investor_id]
+      );
+      if (investorCheck.rows.length === 0) {
+        return res.status(400).json({ error: "Invalid investor_id" });
+      }
+
+      const insertQuery = `
+        INSERT INTO investments (investor_id, fund_id, amount_usd, investment_date)
+        VALUES ($1, $2, $3, $4)
+        RETURNING id, investor_id, fund_id, amount_usd, investment_date
+      `;
+      const insertResult = await pool.query(insertQuery, [
+        investor_id,
+        fund_id,
+        amount_usd,
+        investment_date,
+      ]);
+      res.status(201).json(insertResult.rows[0]);
+    } catch (err) {
+      console.error(err);
+      res.status(500).json({ error: "Failed to create investment" });
     }
   });
 
