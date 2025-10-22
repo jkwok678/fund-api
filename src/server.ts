@@ -2,6 +2,7 @@ import dotenv from "dotenv";
 import express from "express";
 import { Pool } from "pg";
 import { createFundsRouter } from "./routes/funds";
+import { createInvestorsRouter } from "./routes/investors"; // Add this import
 
 dotenv.config();
 
@@ -34,6 +35,9 @@ app.get("/health", async (_req, res) => {
 
 // Add funds routes
 app.use("/funds", createFundsRouter(pool));
+
+// Add investors routes
+app.use("/investors", createInvestorsRouter(pool));
 
 // start server
 app.listen(port, () => {
