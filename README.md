@@ -88,22 +88,9 @@ The database is automatically seeded with sample data:
 
 See [`db/seed.sql`](db/seed.sql) for details.
 
+comment out `      - ./db/seed.sql:/docker-entrypoint-initdb.d/seed.sql` in the docker-compose to not seed. Then reset the DB.
+
 ## Development
-
-### Running locally (without Docker)
-
-If you prefer to run PostgreSQL separately:
-
-```sh
-# Start only the database
-docker-compose up -d db
-
-# Update DATABASE_URL in .env to point to localhost
-DATABASE_URL=postgresql://postgres:postgres@localhost:5432/funds_db
-
-# Run the API locally
-npm run dev
-```
 
 ### Testing
 
@@ -111,8 +98,6 @@ npm run dev
 # Run all tests
 npm test
 
-# Run tests in watch mode
-npm run test:watch
 ```
 
 Tests are integration tests that require the API to be running on `http://localhost:3000`.
