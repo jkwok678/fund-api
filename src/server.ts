@@ -3,6 +3,7 @@ import dotenv from "dotenv";
 import express from "express";
 import { createFundsRouter } from "./routes/funds";
 import { createInvestorsRouter } from "./routes/investors";
+import { createAnalyticsRouter } from "./routes/analytics";
 
 dotenv.config();
 
@@ -32,6 +33,8 @@ app.get("/health", async (_req, res) => {
 app.use("/funds", createFundsRouter(prisma));
 
 app.use("/investors", createInvestorsRouter(prisma));
+
+app.use("/funds", createAnalyticsRouter(prisma));
 
 app.listen(port, () => {
   console.log(`🚀 Server running on port ${port}`);
